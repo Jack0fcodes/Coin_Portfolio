@@ -22,7 +22,7 @@ h1{font-size:clamp(28px,5vw,36px);letter-spacing:-1px;margin:0;font-weight:700}
 .label{color:var(--muted);margin-top:16px}
 .total{font-size:36px;font-weight:650;letter-spacing:-1px;margin:2px 0}
 .estimate{color:var(--green);margin-top:2px}
-.silver-updated{font-size:12px;color:#777;text-align:center;margin-top:3px}.silverdot{background:#20c55a}.chartlegend strong{font-weight:600;color:#eee;margin-left:8px}.chart{margin-top:14px;background:#000;border:1px solid #292929;border-radius:22px;padding:18px 14px 12px}
+.silver-updated{font-size:12px;color:#777;text-align:center;margin-top:3px}.dot.silverdot{background:#20c55a}.chartlegend strong{font-weight:600;color:#eee;margin-left:8px}.chart{margin-top:14px;background:#000;border:1px solid #292929;border-radius:22px;padding:18px 14px 12px}
 svg.chartsvg{width:100%;height:340px;display:block}
 .chartlabel{font-size:12px;fill:#888}
 .chartlegend{display:flex;justify-content:center;align-items:center;gap:7px;color:#999;font-size:13px;margin:0 0 8px}
@@ -93,7 +93,7 @@ footer{color:#666;text-align:center;font-size:12px;margin-top:24px}
 <circle id="silverLast" cx="720" cy="38" r="7" fill="#20c55a"/>
 </svg>
 <div class="chartlegend"><span class="dot"></span>Portfolio value <span class="dot silverdot"></span>Silver spot <strong id="silverSpot">Loading…</strong></div>
-<div id="silverUpdated" class="silver-updated">Loading market prices</div>
+
 </div>
 <div class="sectionlabel">Portfolio market value · PHP</div>
 <div class="stats">
@@ -201,7 +201,7 @@ setCollectionView(saved);
 
 // Restore the original portfolio curve; silver uses matching line styling.
 (function(){
- const spotEl=document.getElementById("silverSpot"),updatedEl=document.getElementById("silverUpdated"),axisL=document.getElementById("portfolioAxis"),axisR=document.getElementById("silverAxis"),portfolioLine=document.getElementById("portfolioLine"),portfolioPoint=document.getElementById("portfolioPoint"),silverLine=document.getElementById("silverLine"),silverPoint=document.getElementById("silverLast");
+ const spotEl=document.getElementById("silverSpot"),axisL=document.getElementById("portfolioAxis"),axisR=document.getElementById("silverAxis"),portfolioLine=document.getElementById("portfolioLine"),portfolioPoint=document.getElementById("portfolioPoint"),silverLine=document.getElementById("silverLine"),silverPoint=document.getElementById("silverLast");
  let historyRows=[],liveQuote=null,phpPerUsd=0,quoteTime=null;
  const fmt=n=>"₱"+Number(n).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
  const originalPortfolioPath="M70 270 C130 270 155 220 210 205 S300 270 355 240 C390 220 380 150 435 135 C490 120 530 125 590 95 S680 45 720 38";
@@ -231,10 +231,10 @@ setCollectionView(saved);
  }
  async function loadFx(){const res=await fetch("https://api.frankfurter.dev/v2/rate/usd/php",{cache:"no-store"});if(!res.ok)throw new Error("FX unavailable");const data=await res.json();phpPerUsd=Number(data.rate);if(!Number.isFinite(phpPerUsd)||phpPerUsd<=0)throw new Error("Invalid FX");}
  async function loadSpot(){
-  try{const res=await fetch("https://alyawmgold.com/api/v1/spot/latest?country=USD",{cache:"no-store"});if(!res.ok)throw new Error("Spot unavailable");const data=await res.json(),silver=data?.metals?.silver,usdGram=Number(silver?.units?.gram);if(!Number.isFinite(usdGram)||usdGram<=0)throw new Error("Invalid quote");if(!phpPerUsd)await loadFx();liveQuote={phpGram:usdGram*phpPerUsd};quoteTime=silver.quoteRecordedAtUtc||data.quoteRecordedAtUtc||new Date().toISOString();updatedEl.textContent="Silver · "+new Date(quoteTime).toLocaleDateString("en-PH");render();}catch(e){updatedEl.textContent="Live silver price unavailable";}
+  try{const res=await fetch("https://alyawmgold.com/api/v1/spot/latest?country=USD",{cache:"no-store"});if(!res.ok)throw new Error("Spot unavailable");const data=await res.json(),silver=data?.metals?.silver,usdGram=Number(silver?.units?.gram);if(!Number.isFinite(usdGram)||usdGram<=0)throw new Error("Invalid quote");if(!phpPerUsd)await loadFx();liveQuote={phpGram:usdGram*phpPerUsd};quoteTime=silver.quoteRecordedAtUtc||data.quoteRecordedAtUtc||new Date().toISOString();render();}catch(e){}
  }
  async function loadHistory(){
-  try{await loadFx();const res=await fetch("https://alyawmgold.com/api/v1/history?metal=XAG&interval=daily&limit=30",{cache:"no-store"});if(!res.ok)throw new Error("History unavailable");historyRows=rowsFrom(await res.json());if(!historyRows.length)throw new Error("No history");render();}catch(e){updatedEl.textContent="Silver history unavailable";}
+  try{await loadFx();const res=await fetch("https://alyawmgold.com/api/v1/history?metal=XAG&interval=daily&limit=30",{cache:"no-store"});if(!res.ok)throw new Error("History unavailable");historyRows=rowsFrom(await res.json());if(!historyRows.length)throw new Error("No history");render();}catch(e){}
  }
  loadHistory();loadSpot();setInterval(loadSpot,60000);
 })();
