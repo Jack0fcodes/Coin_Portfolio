@@ -202,7 +202,7 @@ setCollectionView(saved);
 // Live silver chart: keyless public reference API, PHP spot quote and historical USD/ozt.
 (function(){
  const spotEl=document.getElementById("silverSpot"),updatedEl=document.getElementById("silverUpdated"),svg=document.getElementById("silverChart"),note=document.getElementById("silverChartNote"),periodButtons=[...document.querySelectorAll(".chartperiods button")];
- let historyRows=[],liveQuote=null,period=30,phpPerUsd=58,quoteTime=null;
+ let historyRows=[],liveQuote=null,period=30,phpPerUsd=0,quoteTime=null;
  const fmt=n=>"₱"+Number(n).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
  function dateLabel(value){const d=new Date(value);return isNaN(d)?String(value):d.toLocaleDateString("en-PH",{month:"short",day:"numeric"});}
  function rowsFrom(data){
@@ -254,8 +254,15 @@ setCollectionView(saved);
    render();
   }catch(e){updatedEl.textContent="Live quote unavailable; retrying later";}
  }
+ async function loadFx(){
+  const res=await fetch("https://api.frankfurter.dev/v2/rate/usd/php",{cache:"no-store"});
+  if(!res.ok)throw new Error("FX API "+res.status);
+  const data=await res.json();phpPerUsd=Number(data.rate);
+  if(!Number.isFinite(phpPerUsd)||phpPerUsd<=0)throw new Error("invalid USD/PHP rate");
+ }
  async function loadHistory(){
   try{
+   await loadFx();
    const res=await fetch("https://alyawmgold.com/api/v1/history?metal=XAG&interval=daily&limit=365",{cache:"no-store"});
    if(!res.ok)throw new Error("history API "+res.status);
    const data=await res.json();historyRows=rowsFrom(data);
