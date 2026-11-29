@@ -239,7 +239,7 @@ setCollectionView(saved);
   const x0=70,x1=720,y0=25,y1=306,w=x1-x0,h=y1-y0;
   const portfolioMax=Math.max(12000,Math.ceil(portfolioValue/2000)*2000),portfolioMin=0;
   const portfolioRows=portfolioHistory.slice(-30);
-  const portfolioPts=portfolioRows.map((r,i)=>({x:x0+(portfolioRows.length===1?1:i/(portfolioRows.length-1))*w,y:y1-(Math.max(portfolioMin,Math.min(portfolioMax,Number(r.value)))-portfolioMin)/(portfolioMax-portfolioMin)*h}));
+  const portfolioPts=portfolioRows.map((r,i)=>({x:x0+(portfolioRows.length===1?0:i/(portfolioRows.length-1))*w,y:y1-(Math.max(portfolioMin,Math.min(portfolioMax,Number(r.value)))-portfolioMin)/(portfolioMax-portfolioMin)*h}));
   if(portfolioPts.length){portfolioLine.setAttribute("d",smoothPath(portfolioPts));portfolioPoint.setAttribute("cx",portfolioPts[portfolioPts.length-1].x);portfolioPoint.setAttribute("cy",portfolioPts[portfolioPts.length-1].y);}
   const vals=silver.map(r=>r.phpGram),min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),lo=Math.max(0,min-pad),hi=max+pad;
   const silverPts=silver.map((r,i)=>({x:x0+(silver.length===1?1:i/(silver.length-1))*w,y:y1-(r.phpGram-lo)/(hi-lo)*h}));
