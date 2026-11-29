@@ -84,13 +84,13 @@ footer{color:#666;text-align:center;font-size:12px;margin-top:24px}
 <div class="estimate">Portfolio value</div>
 <div class="chart">
 <svg id="silverChart" class="chartsvg" viewBox="0 0 800 330" role="img" aria-label="Portfolio value and silver spot price chart">
-<defs><linearGradient id="chartLineFade" x1="70" y1="270" x2="720" y2="25" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fff" stop-opacity="0.12"/><stop offset="45%" stop-color="#fff" stop-opacity="0.55"/><stop offset="100%" stop-color="#fff" stop-opacity="1"/></linearGradient></defs>
+<defs><linearGradient id="chartLineFade" x1="70" y1="270" x2="720" y2="25" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fff" stop-opacity="0.12"/><stop offset="45%" stop-color="#fff" stop-opacity="0.55"/><stop offset="100%" stop-color="#fff" stop-opacity="1"/></linearGradient><linearGradient id="silverLineFade" x1="70" y1="270" x2="720" y2="25" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#20c55a" stop-opacity="0.12"/><stop offset="45%" stop-color="#20c55a" stop-opacity="0.55"/><stop offset="100%" stop-color="#20c55a" stop-opacity="1"/></linearGradient></defs>
 <g id="portfolioAxis" class="chartlabel" text-anchor="end"></g>
 <g id="silverAxis" class="chartlabel" text-anchor="start"></g>
 <path id="portfolioLine" d="" fill="none" stroke="url(#chartLineFade)" stroke-width="9" stroke-linecap="round"/>
 <circle id="portfolioPoint" cx="720" cy="38" r="7" fill="#fff"/>
-<path id="silverLine" d="" fill="none" stroke="#20c55a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<circle id="silverLast" cx="720" cy="38" r="6" fill="#20c55a"/>
+<path id="silverLine" d="" fill="none" stroke="url(#silverLineFade)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<circle id="silverLast" cx="720" cy="38" r="7" fill="#20c55a"/>
 </svg>
 <div class="chartlegend"><span class="dot"></span>Portfolio value <span class="dot silverdot"></span>Silver spot <strong id="silverSpot">Loading…</strong></div>
 <div id="silverUpdated" class="silver-updated">Loading market prices</div>
@@ -199,34 +199,51 @@ gridButton.addEventListener("click",()=>setCollectionView("grid"));
 let saved="list";try{saved=localStorage.getItem("coinPortfolioView")||"list"}catch(e){}
 setCollectionView(saved);
 
-// Dual-series chart: current portfolio value benchmark and historical silver spot.
+// Dual series with matching smooth 9px strokes. Portfolio history is saved locally from now on.
 (function(){
  const spotEl=document.getElementById("silverSpot"),updatedEl=document.getElementById("silverUpdated"),axisL=document.getElementById("portfolioAxis"),axisR=document.getElementById("silverAxis"),portfolioLine=document.getElementById("portfolioLine"),portfolioPoint=document.getElementById("portfolioPoint"),silverLine=document.getElementById("silverLine"),silverPoint=document.getElementById("silverLast");
  let historyRows=[],liveQuote=null,phpPerUsd=0,quoteTime=null;
  const fmt=n=>"₱"+Number(n).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
  const portfolioValue=Number(document.querySelector(".total").textContent.replace(/[^0-9.]/g,""))||0;
+ const snapshotKey="coinPortfolioValueHistoryV1";
+ function getPortfolioHistory(){
+  try{const data=JSON.parse(localStorage.getItem(snapshotKey)||"[]");return Array.isArray(data)?data.filter(r=>r&&r.date&&Number.isFinite(Number(r.value))):[];}catch(e){return [];}
+ }
+ function savePortfolioSnapshot(){
+  try{
+   const data=getPortfolioHistory(),day=new Date().toISOString().slice(0,10),last=data[data.length-1];
+   if(!last||last.date!==day||Number(last.value)!==portfolioValue){
+    data.push({date:day,value:portfolioValue});
+    localStorage.setItem(snapshotKey,JSON.stringify(data.slice(-365)));
+   }
+  }catch(e){}
+ }
+ let portfolioHistory=[];
+ savePortfolioSnapshot();portfolioHistory=getPortfolioHistory();
  function rowsFrom(data){
   const arrays=[data?.data,data?.history,data?.prices,data?.results,data?.records],arr=arrays.find(Array.isArray)||[];
   return arr.map(r=>({date:r.date||r.day||r.timestamp||r.datetime||r.period,usdOz:Number(r.average??r.avg??r.price??r.close??r.value??r.mean??r.min)})).filter(r=>r.date&&Number.isFinite(r.usdOz)&&r.usdOz>0);
  }
  function smoothPath(pts){
   if(!pts.length)return "";
+  if(pts.length===1)return "M"+pts[0].x+" "+pts[0].y+" L720 "+pts[0].y;
   let d="M"+pts[0].x.toFixed(1)+" "+pts[0].y.toFixed(1);
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],mid=(a.x+b.x)/2;d+=" C"+mid.toFixed(1)+" "+a.y.toFixed(1)+" "+mid.toFixed(1)+" "+b.y.toFixed(1)+" "+b.x.toFixed(1)+" "+b.y.toFixed(1);}
   return d;
  }
  function render(){
-  const rows=historyRows.slice(-30).map(r=>({date:r.date,phpGram:r.usdOz*phpPerUsd/31.1034768}));
-  if(liveQuote){const day=new Date().toISOString().slice(0,10),r={date:day,phpGram:liveQuote.phpGram},idx=rows.findIndex(x=>String(x.date).slice(0,10)===day);if(idx>=0)rows[idx]=r;else rows.push(r);}
-  rows.sort((a,b)=>new Date(a.date)-new Date(b.date));
-  if(!rows.length)return;
+  const silver=historyRows.slice(-30).map(r=>({date:r.date,phpGram:r.usdOz*phpPerUsd/31.1034768}));
+  if(liveQuote){const day=new Date().toISOString().slice(0,10),r={date:day,phpGram:liveQuote.phpGram},idx=silver.findIndex(x=>String(x.date).slice(0,10)===day);if(idx>=0)silver[idx]=r;else silver.push(r);}
+  silver.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!silver.length)return;
   const x0=70,x1=720,y0=25,y1=306,w=x1-x0,h=y1-y0;
-  const portfolioMax=Math.max(12000,Math.ceil(portfolioValue/2000)*2000),portfolioY=y1-(portfolioValue/portfolioMax)*h;
-  portfolioLine.setAttribute("d","M"+x0+" "+portfolioY.toFixed(1)+" L"+x1+" "+portfolioY.toFixed(1));
-  portfolioPoint.setAttribute("cx",x1);portfolioPoint.setAttribute("cy",portfolioY.toFixed(1));
-  const vals=rows.map(r=>r.phpGram),min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),lo=Math.max(0,min-pad),hi=max+pad;
-  const pts=rows.map((r,i)=>({x:x0+(rows.length===1?1:i/(rows.length-1))*w,y:y1-(r.phpGram-lo)/(hi-lo)*h}));
-  silverLine.setAttribute("d",smoothPath(pts));silverPoint.setAttribute("cx",pts[pts.length-1].x);silverPoint.setAttribute("cy",pts[pts.length-1].y);
+  const portfolioMax=Math.max(12000,Math.ceil(portfolioValue/2000)*2000),portfolioMin=0;
+  const portfolioRows=portfolioHistory.slice(-30);
+  const portfolioPts=portfolioRows.map((r,i)=>({x:x0+(portfolioRows.length===1?1:i/(portfolioRows.length-1))*w,y:y1-(Math.max(portfolioMin,Math.min(portfolioMax,Number(r.value)))-portfolioMin)/(portfolioMax-portfolioMin)*h}));
+  if(portfolioPts.length){portfolioLine.setAttribute("d",smoothPath(portfolioPts));portfolioPoint.setAttribute("cx",portfolioPts[portfolioPts.length-1].x);portfolioPoint.setAttribute("cy",portfolioPts[portfolioPts.length-1].y);}
+  const vals=silver.map(r=>r.phpGram),min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),lo=Math.max(0,min-pad),hi=max+pad;
+  const silverPts=silver.map((r,i)=>({x:x0+(silver.length===1?1:i/(silver.length-1))*w,y:y1-(r.phpGram-lo)/(hi-lo)*h}));
+  silverLine.setAttribute("d",smoothPath(silverPts));silverPoint.setAttribute("cx",silverPts[silverPts.length-1].x);silverPoint.setAttribute("cy",silverPts[silverPts.length-1].y);
   const left=[],right=[];
   for(let i=0;i<6;i++){const v=portfolioMax*i/5,y=y1-i*h/5;left.push('<text x="58" y="'+(y+4).toFixed(1)+'">'+(v===0?"0":Math.round(v).toLocaleString("en-PH"))+'</text>');right.push('<text x="732" y="'+(y+4).toFixed(1)+'">'+(lo+(hi-lo)*i/5).toFixed(1)+'</text>');}
   axisL.innerHTML=left.join("");axisR.innerHTML=right.join("");
@@ -249,7 +266,7 @@ setCollectionView(saved);
    historyRows=rowsFrom(await res.json());if(!historyRows.length)throw new Error("No history");render();
   }catch(e){updatedAtFallback();}
  }
- function updatedAtFallback(){updatedEl.textContent="Portfolio value · current estimate";}
+ function updatedAtFallback(){updatedEl.textContent="Portfolio history starts today";}
  loadHistory();loadSpot();setInterval(loadSpot,60000);
 })();
 </script>
