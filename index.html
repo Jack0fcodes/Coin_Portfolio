@@ -22,7 +22,7 @@ h1{font-size:clamp(28px,5vw,36px);letter-spacing:-1px;margin:0;font-weight:700}
 .label{color:var(--muted);margin-top:16px}
 .total{font-size:36px;font-weight:650;letter-spacing:-1px;margin:2px 0}
 .estimate{color:var(--green);margin-top:2px}
-.silverchart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}.silverchart-title{font-size:14px;color:var(--muted)}.silver-spot{font-size:30px;font-weight:700;letter-spacing:-.6px;margin-top:2px}.silver-updated{font-size:12px;color:#777;margin-top:2px}.chartperiods{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.chartperiods button{background:#181818;color:#aaa;border:1px solid #333;border-radius:9px;padding:7px 9px;font:inherit;font-size:12px;cursor:pointer}.chartperiods button[aria-pressed="true"]{background:#f4f4f4;color:#111;border-color:#f4f4f4}.silverdot{background:#20c55a}.silver-chart-note{font-size:11px;color:#666;text-align:center;margin-top:4px}.silver-chart-line{fill:none;stroke:#20c55a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.silver-chart-area{fill:url(#silverFade)}.silver-chart-point{fill:#20c55a;stroke:#000;stroke-width:3}@media(max-width:520px){.silverchart-head{flex-direction:column}.chartperiods{justify-content:flex-start}.silver-spot{font-size:27px}}.chart{margin-top:14px;background:#000;border:1px solid #292929;border-radius:22px;padding:18px 14px 12px}
+.silver-updated{font-size:12px;color:#777;text-align:center;margin-top:3px}.silver-chart-note{font-size:11px;color:#666;text-align:center;margin-top:5px}.chartlegend strong{font-weight:600;color:#eee;margin-left:8px}.chart{margin-top:14px;background:#000;border:1px solid #292929;border-radius:22px;padding:18px 14px 12px}
 svg.chartsvg{width:100%;height:340px;display:block}
 .chartlabel{font-size:12px;fill:#888}
 .chartlegend{display:flex;justify-content:center;align-items:center;gap:7px;color:#999;font-size:13px;margin:0 0 8px}
@@ -83,17 +83,15 @@ footer{color:#666;text-align:center;font-size:12px;margin-top:24px}
 <div class="total">₱10,339.61</div>
 <div class="estimate">Portfolio value</div>
 <div class="chart">
-<div class="silverchart-head">
-<div><div class="silverchart-title">Silver spot price</div><div id="silverSpot" class="silver-spot">Loading live price…</div><div id="silverUpdated" class="silver-updated">Fetching latest quote</div></div>
-<div class="chartperiods" role="group" aria-label="Silver chart period">
-<button type="button" data-period="7">1W</button><button type="button" data-period="30" aria-pressed="true">1M</button><button type="button" data-period="90">3M</button><button type="button" data-period="365">1Y</button>
-</div>
-</div>
 <svg id="silverChart" class="chartsvg" viewBox="0 0 800 330" role="img" aria-label="Silver spot price history in Philippine pesos per gram">
-<text x="400" y="165" text-anchor="middle" class="chartlabel">Loading silver price history…</text>
+<defs><linearGradient id="chartLineFade" x1="70" y1="270" x2="720" y2="25" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fff" stop-opacity="0.12"/><stop offset="45%" stop-color="#fff" stop-opacity="0.55"/><stop offset="100%" stop-color="#fff" stop-opacity="1"/></linearGradient></defs>
+<g id="silverAxis" class="chartlabel" text-anchor="end"><text x="58" y="26">—</text><text x="58" y="82">—</text><text x="58" y="138">—</text><text x="58" y="194">—</text><text x="58" y="250">—</text><text x="58" y="306">—</text></g>
+<path id="silverLine" d="M70 270 C130 270 155 220 210 205 S300 270 355 240 C390 220 380 150 435 135 C490 120 530 125 590 95 S680 45 720 38" fill="none" stroke="url(#chartLineFade)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<circle id="silverLast" cx="720" cy="38" r="7" fill="#fff"/>
 </svg>
-<div class="chartlegend"><span class="dot silverdot"></span>Silver spot · PHP/gram</div>
-<div id="silverChartNote" class="silver-chart-note">Reference spot price only; coin premiums and collector value are not included.</div>
+<div class="chartlegend"><span class="dot"></span><span>Silver spot · PHP/gram</span><strong id="silverSpot">Loading live price…</strong></div>
+<div id="silverUpdated" class="silver-updated">Fetching latest quote</div>
+<div class="silver-chart-note">Reference spot price only; excludes coin premiums and collector value.</div>
 </div>
 <div class="sectionlabel">Portfolio market value · PHP</div>
 <div class="stats">
@@ -199,12 +197,11 @@ gridButton.addEventListener("click",()=>setCollectionView("grid"));
 let saved="list";try{saved=localStorage.getItem("coinPortfolioView")||"list"}catch(e){}
 setCollectionView(saved);
 
-// Live silver chart: keyless public reference API, PHP spot quote and historical USD/ozt.
+// Silver spot chart styled to retain the original portfolio chart design.
 (function(){
- const spotEl=document.getElementById("silverSpot"),updatedEl=document.getElementById("silverUpdated"),svg=document.getElementById("silverChart"),note=document.getElementById("silverChartNote"),periodButtons=[...document.querySelectorAll(".chartperiods button")];
- let historyRows=[],liveQuote=null,period=30,phpPerUsd=0,quoteTime=null;
+ const spotEl=document.getElementById("silverSpot"),updatedEl=document.getElementById("silverUpdated"),svg=document.getElementById("silverChart"),axis=document.getElementById("silverAxis"),line=document.getElementById("silverLine"),lastPoint=document.getElementById("silverLast");
+ let historyRows=[],liveQuote=null,phpPerUsd=0,quoteTime=null;
  const fmt=n=>"₱"+Number(n).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
- function dateLabel(value){const d=new Date(value);return isNaN(d)?String(value):d.toLocaleDateString("en-PH",{month:"short",day:"numeric"});}
  function rowsFrom(data){
   const arrays=[data?.data,data?.history,data?.prices,data?.results,data?.records];
   const arr=arrays.find(Array.isArray)||[];
@@ -215,65 +212,65 @@ setCollectionView(saved);
   }).filter(r=>r.date&&Number.isFinite(r.usdOz)&&r.usdOz>0);
  }
  function render(){
-  let rows=historyRows.slice();
-  const cutoff=Date.now()-period*86400000;
-  rows=rows.filter(r=>new Date(r.date).getTime()>=cutoff);
-  if(liveQuote&&Number.isFinite(liveQuote.phpGram)){
-   const today=new Date().toISOString().slice(0,10);
-   const existing=rows.findIndex(r=>String(r.date).slice(0,10)===today);
-   const latest={date:today,phpGram:liveQuote.phpGram};
-   if(existing>=0)rows[existing]=latest;else rows.push(latest);
+  const rows=historyRows.slice(-30).map(r=>({date:r.date,phpGram:r.usdOz*phpPerUsd/31.1034768}));
+  if(liveQuote){
+   const today=new Date().toISOString().slice(0,10),current={date:today,phpGram:liveQuote.phpGram};
+   const idx=rows.findIndex(r=>String(r.date).slice(0,10)===today);
+   if(idx>=0)rows[idx]=current;else rows.push(current);
   }
-  rows=rows.map(r=>({date:r.date,phpGram:r.phpGram??r.usdOz*phpPerUsd/31.1034768})).filter(r=>Number.isFinite(r.phpGram)).sort((a,b)=>new Date(a.date)-new Date(b.date));
-  if(!rows.length){svg.innerHTML='<text x="400" y="160" text-anchor="middle" class="chartlabel">Silver history is temporarily unavailable</text>';return;}
-  const values=rows.map(r=>r.phpGram),min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.18,1),lo=Math.max(0,min-pad),hi=max+pad;
-  const x0=76,x1=724,y0=28,y1=286,w=x1-x0,h=y1-y0;
-  const pts=rows.map((r,i)=>({x:x0+(rows.length===1?1:i/(rows.length-1))*w,y:y1-(r.phpGram-lo)/(hi-lo)*h,v:r.phpGram,date:r.date}));
-  const path=pts.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ");
-  const area=path+" L"+x1+" "+y1+" L"+x0+" "+y1+" Z";
-  const ticks=Array.from({length:5},(_,i)=>lo+(hi-lo)*i/4);
-  let markup='<defs><linearGradient id="silverFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#20c55a" stop-opacity=".22"/><stop offset="100%" stop-color="#20c55a" stop-opacity="0"/></linearGradient></defs>';
-  ticks.forEach((v,i)=>{const y=y1-i*h/4;markup+='<line x1="'+x0+'" y1="'+y+'" x2="'+x1+'" y2="'+y+'" stroke="#222" stroke-width="1"/><text x="65" y="'+(y+4)+'" text-anchor="end" class="chartlabel">'+v.toFixed(1)+'</text>';});
-  markup+='<path d="'+area+'" class="silver-chart-area"/><path d="'+path+'" class="silver-chart-line"/>';
-  const last=pts[pts.length-1];markup+='<circle cx="'+last.x+'" cy="'+last.y+'" r="6" class="silver-chart-point"/>';
-  const firstLabel=dateLabel(rows[0].date),lastLabel=dateLabel(rows[rows.length-1].date);
-  markup+='<text x="'+x0+'" y="315" text-anchor="start" class="chartlabel">'+firstLabel+'</text><text x="'+x1+'" y="315" text-anchor="end" class="chartlabel">'+lastLabel+'</text>';
-  markup+='<text x="400" y="14" text-anchor="middle" class="chartlabel">PHP per gram</text>';
-  svg.innerHTML=markup;
- }
- async function loadSpot(){
-  try{
-   const res=await fetch("https://alyawmgold.com/api/v1/spot/latest?country=PH",{cache:"no-store"});
-   if(!res.ok)throw new Error("spot API "+res.status);
-   const data=await res.json(),silver=data?.metals?.silver;
-   const phpGram=Number(silver?.units?.gram);
-   if(!Number.isFinite(phpGram)||phpGram<=0)throw new Error("unexpected silver quote");
-   liveQuote={phpGram};quoteTime=silver.quoteRecordedAtUtc||data.quoteRecordedAtUtc||new Date().toISOString();
-   spotEl.textContent=fmt(phpGram)+" / g";
-   updatedEl.textContent="Quote "+new Date(quoteTime).toLocaleString("en-PH")+" · PHP";
-   render();
-  }catch(e){updatedEl.textContent="Live quote unavailable; retrying later";}
+  rows.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!rows.length)return;
+  const vals=rows.map(r=>r.phpGram),min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.18,1),lo=Math.max(0,min-pad),hi=max+pad;
+  const x0=70,x1=720,y0=25,y1=306,w=x1-x0,h=y1-y0;
+  const pts=rows.map((r,i)=>({x:x0+(rows.length===1?1:i/(rows.length-1))*w,y:y1-(r.phpGram-lo)/(hi-lo)*h}));
+  // Smooth bezier curve while keeping the original white gradient, thickness and endpoint.
+  let d="M"+pts[0].x.toFixed(1)+" "+pts[0].y.toFixed(1);
+  for(let i=1;i<pts.length;i++){
+   const prev=pts[i-1],cur=pts[i],mid=(prev.x+cur.x)/2;
+   d+=" C"+mid.toFixed(1)+" "+prev.y.toFixed(1)+" "+mid.toFixed(1)+" "+cur.y.toFixed(1)+" "+cur.x.toFixed(1)+" "+cur.y.toFixed(1);
+  }
+  line.setAttribute("d",d);
+  lastPoint.setAttribute("cx",pts[pts.length-1].x);lastPoint.setAttribute("cy",pts[pts.length-1].y);
+  const labels=[];
+  for(let i=0;i<6;i++){
+   const val=lo+(hi-lo)*i/5,y=y1-i*h/5;
+   labels.push('<text x="58" y="'+(y+4).toFixed(1)+'">'+val.toFixed(1)+'</text>');
+  }
+  axis.innerHTML=labels.join("");
+  const current=liveQuote?.phpGram??vals[vals.length-1];
+  spotEl.textContent=fmt(current);
  }
  async function loadFx(){
   const res=await fetch("https://api.frankfurter.dev/v2/rate/usd/php",{cache:"no-store"});
-  if(!res.ok)throw new Error("FX API "+res.status);
+  if(!res.ok)throw new Error("USD/PHP rate unavailable");
   const data=await res.json();phpPerUsd=Number(data.rate);
-  if(!Number.isFinite(phpPerUsd)||phpPerUsd<=0)throw new Error("invalid USD/PHP rate");
+  if(!Number.isFinite(phpPerUsd)||phpPerUsd<=0)throw new Error("invalid exchange rate");
+ }
+ async function loadSpot(){
+  try{
+   const res=await fetch("https://alyawmgold.com/api/v1/spot/latest?country=USD",{cache:"no-store"});
+   if(!res.ok)throw new Error("spot API "+res.status);
+   const data=await res.json(),silver=data?.metals?.silver;
+   const usdGram=Number(silver?.units?.gram);
+   if(!Number.isFinite(usdGram)||usdGram<=0)throw new Error("silver quote unavailable");
+   if(!phpPerUsd)await loadFx();
+   liveQuote={phpGram:usdGram*phpPerUsd};quoteTime=silver.quoteRecordedAtUtc||data.quoteRecordedAtUtc||new Date().toISOString();
+   updatedEl.textContent="Quote "+new Date(quoteTime).toLocaleString("en-PH")+" · PHP";
+   render();
+  }catch(e){updatedEl.textContent="Live quote unavailable · retrying";}
  }
  async function loadHistory(){
   try{
    await loadFx();
-   const res=await fetch("https://alyawmgold.com/api/v1/history?metal=XAG&interval=daily&limit=365",{cache:"no-store"});
+   const res=await fetch("https://alyawmgold.com/api/v1/history?metal=XAG&interval=daily&limit=30",{cache:"no-store"});
    if(!res.ok)throw new Error("history API "+res.status);
-   const data=await res.json();historyRows=rowsFrom(data);
-   if(!historyRows.length)throw new Error("history format not recognized");
+   historyRows=rowsFrom(await res.json());
+   if(!historyRows.length)throw new Error("history data unavailable");
    render();
-  }catch(e){svg.innerHTML='<text x="400" y="155" text-anchor="middle" class="chartlabel">Could not load silver history</text><text x="400" y="180" text-anchor="middle" class="chartlabel">Live spot price may still be available above</text>';note.textContent="Historical feed temporarily unavailable. Live spot quote is fetched separately.";}
+  }catch(e){updatedEl.textContent="Silver history unavailable · live quote will retry";}
  }
- periodButtons.forEach(btn=>btn.addEventListener("click",()=>{period=Number(btn.dataset.period);periodButtons.forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));render();}));
- loadSpot();loadHistory();setInterval(loadSpot,60000);
+ loadHistory();loadSpot();setInterval(loadSpot,60000);
 })();
-
 </script>
 </main>
 <script>
