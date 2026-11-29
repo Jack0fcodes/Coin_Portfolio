@@ -199,29 +199,15 @@ gridButton.addEventListener("click",()=>setCollectionView("grid"));
 let saved="list";try{saved=localStorage.getItem("coinPortfolioView")||"list"}catch(e){}
 setCollectionView(saved);
 
-// Dual series with matching smooth 9px strokes. Portfolio history is saved locally from now on.
+// Restore the original portfolio curve; silver uses matching line styling.
 (function(){
  const spotEl=document.getElementById("silverSpot"),updatedEl=document.getElementById("silverUpdated"),axisL=document.getElementById("portfolioAxis"),axisR=document.getElementById("silverAxis"),portfolioLine=document.getElementById("portfolioLine"),portfolioPoint=document.getElementById("portfolioPoint"),silverLine=document.getElementById("silverLine"),silverPoint=document.getElementById("silverLast");
  let historyRows=[],liveQuote=null,phpPerUsd=0,quoteTime=null;
  const fmt=n=>"₱"+Number(n).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
- const portfolioValue=Number(document.querySelector(".total").textContent.replace(/[^0-9.]/g,""))||0;
- const snapshotKey="coinPortfolioValueHistoryV1";
- function getPortfolioHistory(){
-  try{const data=JSON.parse(localStorage.getItem(snapshotKey)||"[]");return Array.isArray(data)?data.filter(r=>r&&r.date&&Number.isFinite(Number(r.value))):[];}catch(e){return [];}
- }
- function savePortfolioSnapshot(){
-  try{
-   const data=getPortfolioHistory(),day=new Date().toISOString().slice(0,10),last=data[data.length-1];
-   if(!last||last.date!==day||Number(last.value)!==portfolioValue){
-    data.push({date:day,value:portfolioValue});
-    localStorage.setItem(snapshotKey,JSON.stringify(data.slice(-365)));
-   }
-  }catch(e){}
- }
- let portfolioHistory=[];
- savePortfolioSnapshot();portfolioHistory=getPortfolioHistory();
+ const originalPortfolioPath="M70 270 C130 270 155 220 210 205 S300 270 355 240 C390 220 380 150 435 135 C490 120 530 125 590 95 S680 45 720 38";
+ portfolioLine.setAttribute("d",originalPortfolioPath);portfolioPoint.setAttribute("cx","720");portfolioPoint.setAttribute("cy","38");
  function rowsFrom(data){
-  const arrays=[data?.data,data?.history,data?.prices,data?.results,data?.records],arr=arrays.find(Array.isArray)||[];
+  const arr=[data?.data,data?.history,data?.prices,data?.results,data?.records].find(Array.isArray)||[];
   return arr.map(r=>({date:r.date||r.day||r.timestamp||r.datetime||r.period,usdOz:Number(r.average??r.avg??r.price??r.close??r.value??r.mean??r.min)})).filter(r=>r.date&&Number.isFinite(r.usdOz)&&r.usdOz>0);
  }
  function smoothPath(pts){
@@ -233,40 +219,23 @@ setCollectionView(saved);
  }
  function render(){
   const silver=historyRows.slice(-30).map(r=>({date:r.date,phpGram:r.usdOz*phpPerUsd/31.1034768}));
-  if(liveQuote){const day=new Date().toISOString().slice(0,10),r={date:day,phpGram:liveQuote.phpGram},idx=silver.findIndex(x=>String(x.date).slice(0,10)===day);if(idx>=0)silver[idx]=r;else silver.push(r);}
-  silver.sort((a,b)=>new Date(a.date)-new Date(b.date));
-  if(!silver.length)return;
-  const x0=70,x1=720,y0=25,y1=306,w=x1-x0,h=y1-y0;
-  const portfolioMax=Math.max(12000,Math.ceil(portfolioValue/2000)*2000),portfolioMin=0;
-  const portfolioRows=portfolioHistory.slice(-30);
-  const portfolioPts=portfolioRows.map((r,i)=>({x:x0+(portfolioRows.length===1?0:i/(portfolioRows.length-1))*w,y:y1-(Math.max(portfolioMin,Math.min(portfolioMax,Number(r.value)))-portfolioMin)/(portfolioMax-portfolioMin)*h}));
-  if(portfolioPts.length){portfolioLine.setAttribute("d",smoothPath(portfolioPts));portfolioPoint.setAttribute("cx",portfolioPts[portfolioPts.length-1].x);portfolioPoint.setAttribute("cy",portfolioPts[portfolioPts.length-1].y);}
+  if(liveQuote){const day=new Date().toISOString().slice(0,10),row={date:day,phpGram:liveQuote.phpGram},idx=silver.findIndex(x=>String(x.date).slice(0,10)===day);if(idx>=0)silver[idx]=row;else silver.push(row);}
+  silver.sort((a,b)=>new Date(a.date)-new Date(b.date));if(!silver.length)return;
+  const x0=70,x1=720,y1=306,w=x1-x0,h=281,portfolioMax=10000,left=[],right=[];
+  for(let i=0;i<6;i++){const v=portfolioMax*i/5,y=y1-i*h/5;left.push('<text x="58" y="'+(y+4).toFixed(1)+'">'+(v===0?"0":Math.round(v).toLocaleString("en-PH"))+'</text>');}
   const vals=silver.map(r=>r.phpGram),min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),lo=Math.max(0,min-pad),hi=max+pad;
-  const silverPts=silver.map((r,i)=>({x:x0+(silver.length===1?1:i/(silver.length-1))*w,y:y1-(r.phpGram-lo)/(hi-lo)*h}));
-  silverLine.setAttribute("d",smoothPath(silverPts));silverPoint.setAttribute("cx",silverPts[silverPts.length-1].x);silverPoint.setAttribute("cy",silverPts[silverPts.length-1].y);
-  const left=[],right=[];
-  for(let i=0;i<6;i++){const v=portfolioMax*i/5,y=y1-i*h/5;left.push('<text x="58" y="'+(y+4).toFixed(1)+'">'+(v===0?"0":Math.round(v).toLocaleString("en-PH"))+'</text>');right.push('<text x="732" y="'+(y+4).toFixed(1)+'">'+(lo+(hi-lo)*i/5).toFixed(1)+'</text>');}
-  axisL.innerHTML=left.join("");axisR.innerHTML=right.join("");
-  spotEl.textContent=fmt(liveQuote?.phpGram??vals[vals.length-1]);
+  const pts=silver.map((r,i)=>({x:x0+(silver.length===1?1:i/(silver.length-1))*w,y:y1-(r.phpGram-lo)/(hi-lo)*h}));
+  silverLine.setAttribute("d",smoothPath(pts));silverPoint.setAttribute("cx",pts[pts.length-1].x);silverPoint.setAttribute("cy",pts[pts.length-1].y);
+  for(let i=0;i<6;i++){const v=lo+(hi-lo)*i/5,y=y1-i*h/5;right.push('<text x="732" y="'+(y+4).toFixed(1)+'">'+v.toFixed(1)+'</text>');}
+  axisL.innerHTML=left.join("");axisR.innerHTML=right.join("");spotEl.textContent=fmt(liveQuote?.phpGram??vals[vals.length-1]);
  }
- async function loadFx(){
-  const res=await fetch("https://api.frankfurter.dev/v2/rate/usd/php",{cache:"no-store"});if(!res.ok)throw new Error("FX unavailable");
-  const data=await res.json();phpPerUsd=Number(data.rate);if(!Number.isFinite(phpPerUsd)||phpPerUsd<=0)throw new Error("Invalid FX");
- }
+ async function loadFx(){const res=await fetch("https://api.frankfurter.dev/v2/rate/usd/php",{cache:"no-store"});if(!res.ok)throw new Error("FX unavailable");const data=await res.json();phpPerUsd=Number(data.rate);if(!Number.isFinite(phpPerUsd)||phpPerUsd<=0)throw new Error("Invalid FX");}
  async function loadSpot(){
-  try{
-   const res=await fetch("https://alyawmgold.com/api/v1/spot/latest?country=USD",{cache:"no-store"});if(!res.ok)throw new Error("Spot unavailable");
-   const data=await res.json(),silver=data?.metals?.silver,usdGram=Number(silver?.units?.gram);if(!Number.isFinite(usdGram)||usdGram<=0)throw new Error("Invalid silver quote");
-   if(!phpPerUsd)await loadFx();liveQuote={phpGram:usdGram*phpPerUsd};quoteTime=silver.quoteRecordedAtUtc||data.quoteRecordedAtUtc||new Date().toISOString();updatedEl.textContent="Silver · "+new Date(quoteTime).toLocaleDateString("en-PH");render();
-  }catch(e){updatedEl.textContent="Live silver price unavailable";}
+  try{const res=await fetch("https://alyawmgold.com/api/v1/spot/latest?country=USD",{cache:"no-store"});if(!res.ok)throw new Error("Spot unavailable");const data=await res.json(),silver=data?.metals?.silver,usdGram=Number(silver?.units?.gram);if(!Number.isFinite(usdGram)||usdGram<=0)throw new Error("Invalid quote");if(!phpPerUsd)await loadFx();liveQuote={phpGram:usdGram*phpPerUsd};quoteTime=silver.quoteRecordedAtUtc||data.quoteRecordedAtUtc||new Date().toISOString();updatedEl.textContent="Silver · "+new Date(quoteTime).toLocaleDateString("en-PH");render();}catch(e){updatedEl.textContent="Live silver price unavailable";}
  }
  async function loadHistory(){
-  try{
-   await loadFx();const res=await fetch("https://alyawmgold.com/api/v1/history?metal=XAG&interval=daily&limit=30",{cache:"no-store"});if(!res.ok)throw new Error("History unavailable");
-   historyRows=rowsFrom(await res.json());if(!historyRows.length)throw new Error("No history");render();
-  }catch(e){updatedAtFallback();}
+  try{await loadFx();const res=await fetch("https://alyawmgold.com/api/v1/history?metal=XAG&interval=daily&limit=30",{cache:"no-store"});if(!res.ok)throw new Error("History unavailable");historyRows=rowsFrom(await res.json());if(!historyRows.length)throw new Error("No history");render();}catch(e){updatedEl.textContent="Silver history unavailable";}
  }
- function updatedAtFallback(){updatedEl.textContent="Portfolio history starts today";}
  loadHistory();loadSpot();setInterval(loadSpot,60000);
 })();
 </script>
