@@ -233,11 +233,11 @@ setCollectionView(saved);
   let totalMelt=0;
   document.querySelectorAll("#collection .coincard").forEach(card=>{
    const composition=card.querySelector(".composition")?.textContent||"";
-   const ozMatch=composition.match(/([0-9.]+)\\s*oz\\s*silver/i);
+   const ozMatch=composition.match(/([0-9.]+)\s*oz\s*silver/i);
    if(!ozMatch)return;
    const oz=Number(ozMatch[1]);
    const meta=card.querySelector(".meta")?.textContent||"";
-   const countMatch=meta.match(/([0-9]+)\\s*coin\\(s\\)/i);
+   const countMatch=meta.match(/([0-9]+)\s*coin\(s\)/i);
    const count=countMatch?Number(countMatch[1]):1;
    const melt=oz*phpPerOz*count;
    totalMelt+=melt;
