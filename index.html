@@ -200,75 +200,46 @@ gridButton.addEventListener("click",()=>setCollectionView("grid"));
 let saved="list";try{saved=localStorage.getItem("coinPortfolioView")||"list"}catch(e){}
 setCollectionView(saved);
 
-// Restore the original portfolio curve; silver uses matching line styling.
+// Currency-aware portfolio and silver chart.
 (function(){
- const spotEl=document.getElementById("silverSpot"),axisL=document.getElementById("portfolioAxis"),axisR=document.getElementById("silverAxis"),portfolioLine=document.getElementById("portfolioLine"),portfolioPoint=document.getElementById("portfolioPoint"),silverLine=document.getElementById("silverLine"),silverPoint=document.getElementById("silverLast");
- let historyRows=[],liveQuote=null,phpPerUsd=0,quoteTime=null;
- const fmt=n=>"₱"+Number(n).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+ const spotEl=document.getElementById("silverSpot"),axisL=document.getElementById("portfolioAxis"),axisR=document.getElementById("silverAxis"),portfolioLine=document.getElementById("portfolioLine"),portfolioPoint=document.getElementById("portfolioPoint"),silverLine=document.getElementById("silverLine"),silverPoint=document.getElementById("silverLast"),currencyButton=document.getElementById("currencyButton"),currencyMenu=document.getElementById("currencyMenu");
+ let historyRows=[],liveQuote=null,phpPerUsd=0,quoteTime=null,currency=localStorage.getItem("coinPortfolioCurrency")||"PHP";
  const originalPortfolioPath="M70 270 C130 270 155 220 210 205 S300 270 355 240 C390 220 380 150 435 135 C490 120 530 125 590 95 S680 45 720 38";
  portfolioLine.setAttribute("d",originalPortfolioPath);portfolioPoint.setAttribute("cx","720");portfolioPoint.setAttribute("cy","38");
- function rowsFrom(data){
-  const arr=[data?.data,data?.history,data?.prices,data?.results,data?.records].find(Array.isArray)||[];
-  return arr.map(r=>({date:r.date||r.day||r.timestamp||r.datetime||r.period,usdOz:Number(r.average??r.avg??r.price??r.close??r.value??r.mean??r.min)})).filter(r=>r.date&&Number.isFinite(r.usdOz)&&r.usdOz>0);
- }
- function smoothPath(pts){
-  if(!pts.length)return "";
-  if(pts.length===1)return "M"+pts[0].x+" "+pts[0].y+" L720 "+pts[0].y;
-  let d="M"+pts[0].x.toFixed(1)+" "+pts[0].y.toFixed(1);
-  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],mid=(a.x+b.x)/2;d+=" C"+mid.toFixed(1)+" "+a.y.toFixed(1)+" "+mid.toFixed(1)+" "+b.y.toFixed(1)+" "+b.x.toFixed(1)+" "+b.y.toFixed(1);}
-  return d;
- }
+ function phpBase(el){if(!el)return 0;if(el.dataset.phpValue===undefined){const n=Number((el.textContent||"").replace(/[^0-9.]/g,""));el.dataset.phpValue=String(Number.isFinite(n)?n:0);}return Number(el.dataset.phpValue)||0;}
+ function money(php){const amount=currency==="USD"&&phpPerUsd?php/phpPerUsd:php;return (currency==="USD"?"$":"₱")+Number(amount).toLocaleString(currency==="USD"?"en-US":"en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});}
+ function currentUnit(php){return currency==="USD"&&phpPerUsd?php/phpPerUsd:php;}
+ function setCurrency(next){currency=next;localStorage.setItem("coinPortfolioCurrency",currency);currencyMenu.querySelectorAll("button").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.currency===currency)));document.querySelector(".sectionlabel").textContent="Portfolio market value · "+currency;render();}
+ function initBaseValues(){document.querySelectorAll(".total,.stats .statvalue,.coincard .price").forEach(phpBase);}
+ currencyButton.addEventListener("click",()=>{const open=currencyMenu.hidden;currencyMenu.hidden=!open;currencyButton.setAttribute("aria-expanded",String(open));});
+ currencyMenu.querySelectorAll("button").forEach(btn=>btn.addEventListener("click",()=>{setCurrency(btn.dataset.currency);currencyMenu.hidden=true;currencyButton.setAttribute("aria-expanded","false");}));
+ document.addEventListener("click",e=>{if(!e.target.closest(".currency-wrap")){currencyMenu.hidden=true;currencyButton.setAttribute("aria-expanded","false");}});
+ function rowsFrom(data){const arr=[data?.data,data?.history,data?.prices,data?.results,data?.records].find(Array.isArray)||[];return arr.map(r=>({date:r.date||r.day||r.timestamp||r.datetime||r.period,usdOz:Number(r.average??r.avg??r.price??r.close??r.value??r.mean??r.min)})).filter(r=>r.date&&Number.isFinite(r.usdOz)&&r.usdOz>0);}
+ function smoothPath(pts){if(!pts.length)return "";if(pts.length===1)return "M"+pts[0].x+" "+pts[0].y+" L720 "+pts[0].y;let d="M"+pts[0].x.toFixed(1)+" "+pts[0].y.toFixed(1);for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i],m=(p.x+q.x)/2;d+=" C"+m.toFixed(1)+" "+p.y.toFixed(1)+" "+m.toFixed(1)+" "+q.y.toFixed(1)+" "+q.x.toFixed(1)+" "+q.y.toFixed(1);}return d;}
  function render(){
   const silver=historyRows.slice(-30).map(r=>({date:r.date,phpGram:r.usdOz*phpPerUsd/31.1034768}));
   if(liveQuote){const day=new Date().toISOString().slice(0,10),row={date:day,phpGram:liveQuote.phpGram},idx=silver.findIndex(x=>String(x.date).slice(0,10)===day);if(idx>=0)silver[idx]=row;else silver.push(row);}
-  silver.sort((a,b)=>new Date(a.date)-new Date(b.date));if(!silver.length)return;
+  silver.sort((a,b)=>new Date(a.date)-new Date(b.date));
   const x0=70,x1=720,y1=306,w=x1-x0,h=281,portfolioMax=10000,left=[],right=[];
-  for(let i=0;i<6;i++){const v=portfolioMax*i/5,y=y1-i*h/5;left.push('<text x="58" y="'+(y+4).toFixed(1)+'">'+(v===0?"0":Math.round(v).toLocaleString("en-PH"))+'</text>');}
-  const vals=silver.map(r=>r.phpGram),min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),lo=Math.max(0,min-pad),hi=max+pad;
-  const pts=silver.map((r,i)=>({x:x0+(silver.length===1?1:i/(silver.length-1))*w,y:y1-(r.phpGram-lo)/(hi-lo)*h}));
-  silverLine.setAttribute("d",smoothPath(pts));silverPoint.setAttribute("cx",pts[pts.length-1].x);silverPoint.setAttribute("cy",pts[pts.length-1].y);
-  for(let i=0;i<6;i++){const v=lo+(hi-lo)*i/5,y=y1-i*h/5;right.push('<text x="732" y="'+(y+4).toFixed(1)+'">'+v.toFixed(1)+'</text>');}
-  axisL.innerHTML=left.join("");axisR.innerHTML=right.join("");const phpGram=liveQuote?.phpGram??vals[vals.length-1];
-  spotEl.textContent=fmt(phpGram);
-  const phpPerOz=phpGram*31.1034768;
-  let totalMelt=0;
+  for(let i=0;i<6;i++){const php=portfolioMax*i/5,v=currentUnit(php),y=y1-i*h/5;left.push('<text x="58" y="'+(y+4).toFixed(1)+'">'+(v===0?"0":Math.round(v).toLocaleString(currency==="USD"?"en-US":"en-PH"))+'</text>');}
+  if(silver.length){const vals=silver.map(r=>currentUnit(r.phpGram)),min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),lo=Math.max(0,min-pad),hi=max+pad,pts=vals.map((v,i)=>({x:x0+(silver.length===1?1:i/(silver.length-1))*w,y:y1-(v-lo)/(hi-lo)*h}));silverLine.setAttribute("d",smoothPath(pts));silverPoint.setAttribute("cx",pts[pts.length-1].x);silverPoint.setAttribute("cy",pts[pts.length-1].y);for(let i=0;i<6;i++){const v=lo+(hi-lo)*i/5,y=y1-i*h/5;right.push('<text x="732" y="'+(y+4).toFixed(1)+'">'+v.toFixed(1)+'</text>');}axisR.innerHTML=right.join("");const phpGram=liveQuote?.phpGram??silver[silver.length-1].phpGram;spotEl.textContent=money(phpGram)+" / g";}
+  axisL.innerHTML=left.join("");
+  const totalEl=document.querySelector(".total");totalEl.textContent=money(phpBase(totalEl));
   document.querySelectorAll("#collection .coincard").forEach(card=>{
-   const composition=card.querySelector(".composition")?.textContent||"";
-   const ozMatch=composition.match(/([0-9.]+)\s*oz\s*silver/i);
-   if(!ozMatch)return;
-   const oz=Number(ozMatch[1]);
-   const meta=card.querySelector(".meta")?.textContent||"";
-   const countMatch=meta.match(/([0-9]+)\s*coin\(s\)/i);
-   const count=countMatch?Number(countMatch[1]):1;
-   const melt=oz*phpPerOz*count;
-   totalMelt+=melt;
-   const meltValue=card.querySelector(".coinvalues .value");
-   if(meltValue)meltValue.textContent=fmt(melt);
+   const comp=card.querySelector(".composition")?.textContent||"",match=comp.match(/([0-9.]+)\s*oz\s*silver/i);if(!match)return;
+   const oz=Number(match[1]),meta=card.querySelector(".meta")?.textContent||"",countMatch=meta.match(/([0-9]+)\s*coin\(s\)/i),count=countMatch?Number(countMatch[1]):1;
+   const melt=liveQuote?oz*liveQuote.phpGram*31.1034768*count:oz*(silver.length?silver[silver.length-1].phpGram:0)*31.1034768*count;
+   const meltEl=card.querySelector(".coinvalues .value");if(meltEl)meltEl.textContent=money(melt);
+   const priceEl=card.querySelector(".price");if(priceEl)priceEl.textContent=money(phpBase(priceEl));
   });
-  document.querySelectorAll(".stats .stat").forEach(stat=>{
-   const label=(stat.querySelector(".statname")?.textContent||"").trim().toLowerCase();
-   const value=stat.querySelector(".statvalue");
-   if(!value)return;
-   if(label==="total melt value")value.textContent=fmt(totalMelt);
-   if(label==="market profit / loss"){
-    const investedStat=[...document.querySelectorAll(".stats .stat")].find(x=>(x.querySelector(".statname")?.textContent||"").trim().toLowerCase()==="total invested");
-    const invested=Number((investedStat?.querySelector(".statvalue")?.textContent||"").replace(/[^0-9.]/g,""))||0;
-    const pnl=totalMelt-invested;
-    value.textContent=(pnl>=0?"+":"−")+fmt(Math.abs(pnl));
-    value.classList.toggle("green",pnl>=0);
-    value.classList.toggle("loss",pnl<0);
-   }
-  });
+  let totalMelt=0;document.querySelectorAll("#collection .coincard").forEach(card=>{const comp=card.querySelector(".composition")?.textContent||"",m=comp.match(/([0-9.]+)\s*oz\s*silver/i);if(m){const c=card.querySelector(".meta")?.textContent||"",cm=c.match(/([0-9]+)\s*coin\(s\)/i);totalMelt+=Number(m[1])*31.1034768*(liveQuote?.phpGram??(silver[silver.length-1]?.phpGram||0))*(cm?Number(cm[1]):1);}});
+  document.querySelectorAll(".stats .stat").forEach(stat=>{const label=(stat.querySelector(".statname")?.textContent||"").trim().toLowerCase(),value=stat.querySelector(".statvalue");if(!value)return;if(label==="total melt value")value.textContent=money(totalMelt);if(label==="total invested")value.textContent=money(phpBase(value));if(label==="market profit / loss"){const inv=[...document.querySelectorAll(".stats .stat")].find(x=>(x.querySelector(".statname")?.textContent||"").trim().toLowerCase()==="total invested"),invested=phpBase(inv?.querySelector(".statvalue")),pnl=totalMelt-invested;value.textContent=(pnl>=0?"+":"−")+money(Math.abs(pnl));value.classList.toggle("green",pnl>=0);value.classList.toggle("loss",pnl<0);}});
  }
  async function loadFx(){const res=await fetch("https://api.frankfurter.dev/v2/rate/usd/php",{cache:"no-store"});if(!res.ok)throw new Error("FX unavailable");const data=await res.json();phpPerUsd=Number(data.rate);if(!Number.isFinite(phpPerUsd)||phpPerUsd<=0)throw new Error("Invalid FX");}
- async function loadSpot(){
-  try{const res=await fetch("https://alyawmgold.com/api/v1/spot/latest?country=USD",{cache:"no-store"});if(!res.ok)throw new Error("Spot unavailable");const data=await res.json(),silver=data?.metals?.silver,usdGram=Number(silver?.units?.gram);if(!Number.isFinite(usdGram)||usdGram<=0)throw new Error("Invalid quote");if(!phpPerUsd)await loadFx();liveQuote={phpGram:usdGram*phpPerUsd};quoteTime=silver.quoteRecordedAtUtc||data.quoteRecordedAtUtc||new Date().toISOString();render();}catch(e){}
- }
- async function loadHistory(){
-  try{await loadFx();const res=await fetch("https://alyawmgold.com/api/v1/history?metal=XAG&interval=daily&limit=30",{cache:"no-store"});if(!res.ok)throw new Error("History unavailable");historyRows=rowsFrom(await res.json());if(!historyRows.length)throw new Error("No history");render();}catch(e){}
- }
- loadHistory();loadSpot();setInterval(loadSpot,60000);
-})();
+ async function loadSpot(){try{const res=await fetch("https://alyawmgold.com/api/v1/spot/latest?country=USD",{cache:"no-store"});if(!res.ok)throw new Error("Spot unavailable");const data=await res.json(),silver=data?.metals?.silver,usdGram=Number(silver?.units?.gram);if(!Number.isFinite(usdGram)||usdGram<=0)throw new Error("Invalid quote");if(!phpPerUsd)await loadFx();liveQuote={phpGram:usdGram*phpPerUsd};quoteTime=silver.quoteRecordedAtUtc||data.quoteRecordedAtUtc||new Date().toISOString();render();}catch(e){}}
+ async function loadHistory(){try{await loadFx();const res=await fetch("https://alyawmgold.com/api/v1/history?metal=XAG&interval=daily&limit=30",{cache:"no-store"});if(!res.ok)throw new Error("History unavailable");historyRows=rowsFrom(await res.json());render();}catch(e){}}
+ initBaseValues();setCurrency(currency);loadHistory();loadSpot();setInterval(loadSpot,60000);
+})();;
 </script>
 </main>
 <script>
