@@ -225,7 +225,8 @@ setCollectionView(saved);
   for(let i=0;i<6;i++){const php=portfolioMax*i/5,v=currentUnit(php),y=y1-i*h/5;left.push('<text x="58" y="'+(y+4).toFixed(1)+'">'+(v===0?"0":Math.round(v).toLocaleString(currency==="USD"?"en-US":"en-PH"))+'</text>');}
   if(silver.length){const vals=silver.map(r=>currentUnit(r.phpGram)),min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.15,1),lo=Math.max(0,min-pad),hi=max+pad,pts=vals.map((v,i)=>({x:x0+(silver.length===1?1:i/(silver.length-1))*w,y:y1-(v-lo)/(hi-lo)*h}));silverLine.setAttribute("d",smoothPath(pts));silverPoint.setAttribute("cx",pts[pts.length-1].x);silverPoint.setAttribute("cy",pts[pts.length-1].y);for(let i=0;i<6;i++){const v=lo+(hi-lo)*i/5,y=y1-i*h/5;right.push('<text x="732" y="'+(y+4).toFixed(1)+'">'+v.toFixed(1)+'</text>');}axisR.innerHTML=right.join("");const phpGram=liveQuote?.phpGram??silver[silver.length-1].phpGram;spotEl.textContent=money(phpGram)+" / g";}
   axisL.innerHTML=left.join("");
-  const totalEl=document.querySelector(".total");totalEl.textContent=money(phpBase(totalEl));
+  let portfolioMarketTotal=0;document.querySelectorAll("#collection .coincard").forEach(card=>{const priceEl=card.querySelector(".price");if(!priceEl)return;const meta=card.querySelector(".meta")?.textContent||"",countMatch=meta.match(/([0-9]+)\s*coin\(s\)/i),count=countMatch?Number(countMatch[1]):1;portfolioMarketTotal+=phpBase(priceEl)*count;});
+  const totalEl=document.querySelector(".total");if(totalEl)totalEl.textContent=money(portfolioMarketTotal);
   document.querySelectorAll("#collection .coincard").forEach(card=>{
    const comp=card.querySelector(".composition")?.textContent||"",match=comp.match(/([0-9.]+)\s*oz\s*silver/i);if(!match)return;
    const oz=Number(match[1]),meta=card.querySelector(".meta")?.textContent||"",countMatch=meta.match(/([0-9]+)\s*coin\(s\)/i),count=countMatch?Number(countMatch[1]):1;
